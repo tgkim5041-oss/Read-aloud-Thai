@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>พูดแทนใจ อ่านให้ฟัง</title>
+<meta name="claude:search" content="แอปภาษาไทยสำหรับคนที่อ่านหนังสือไม่ออก แตะรูปแล้วอ่านออกเสียง วางข้อความให้อ่านให้ฟัง มีปุ่มใหญ่และสอนใช้ด้วยเสียง Thai text-to-speech helper.">
+<style>
+:root{color-scheme:light;--bg:#fff;--fg:#111;--blue:#0b3d91;--hi:#ffd400;--red:#b00020;--soft:#eef2fb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans Thai","Leelawadee UI",Thonburi,system-ui,sans-serif;font-size:20px;line-height:1.45}
+#app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
+button,.call{font:inherit;font-weight:700;color:var(--fg);background:var(--bg);border:3px solid var(--fg);border-radius:18px;min-height:68px;min-width:64px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.97)}
+button:focus-visible,textarea:focus-visible,.call:focus-visible{outline:5px solid #e0007a;outline-offset:2px}
+.ic{display:block;font-size:34px;line-height:1.2}
+header{display:flex;gap:12px;padding:10px 16px;border-bottom:4px solid var(--fg);align-items:center}
+header h1{flex:1;min-width:0;margin:0;font-size:22px;text-align:center}
+header button{width:68px;font-size:32px}
+#help{background:var(--hi)}
+main{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:18px}
+#warn{display:flex;gap:12px;align-items:center;background:#ffe3e3;border-bottom:4px solid var(--red);padding:8px 16px;font-size:17px;font-weight:700}
+#warn span{flex:1}
+.row{display:flex;gap:14px;align-items:stretch}
+.row>.big{flex:1;min-width:0;display:flex;align-items:center;gap:14px;text-align:left;padding:10px 16px;min-height:96px}
+.row>.say{width:72px;flex:none;font-size:32px;background:var(--soft)}
+.big .ic{font-size:46px}
+.big b{flex:1;font-size:22px}
+.c0{background:#d9ecff!important}.c1{background:#dcf5dc!important}.c2{background:#fff0c2!important}.c3{background:#ffd9d9!important;border-color:var(--red)!important}.c4{background:#eadcff!important}
+.call{display:flex;justify-content:center;align-items:center;gap:12px;text-decoration:none;background:var(--red);color:#fff;font-size:28px}
+textarea{width:100%;min-height:150px;flex:none;font:inherit;font-size:22px;padding:12px;border:4px solid var(--fg);border-radius:16px;background:#fff;color:#111;resize:vertical}
+.go{background:var(--blue);color:#fff;min-height:110px;flex:2}
+.go .ic{font-size:54px}
+.row>.trash{flex:1}
+#now{background:var(--soft);border-radius:16px;padding:12px;font-size:24px;font-weight:700;text-align:center}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px 12px;border-top:4px solid var(--fg);font-size:16px}
+nav button{min-height:80px;padding:4px 0}
+nav [aria-pressed=true]{background:var(--blue);color:#fff}
+#stop{background:var(--red);color:#fff;border-color:var(--red)}
+.speaking{box-shadow:0 0 0 7px var(--hi),0 0 0 11px var(--fg)!important;background-color:var(--hi)!important;color:#111!important}
+.point{animation:pulse .9s infinite;position:relative;z-index:2}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 4px #e0007a}50%{box-shadow:0 0 0 13px rgba(224,0,122,.35)}}
+#wave{display:flex;gap:6px;justify-content:center;align-items:center;height:36px;flex:none;visibility:hidden}
+#wave.on{visibility:visible}
+#wave i{width:9px;height:100%;background:var(--blue);border-radius:5px;animation:w .7s ease-in-out infinite}
+#wave i:nth-child(2n){animation-delay:.2s}#wave i:nth-child(3n){animation-delay:.4s}
+@keyframes w{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.tut{margin:auto 0;text-align:center;display:flex;flex-direction:column;gap:14px}
+.tut .hero{font-size:82px;line-height:1.1}
+.tut p{margin:0;font-size:24px;font-weight:700}
+.tut .row button{flex:1;min-width:0}
+.tut .next{background:var(--blue);color:#fff}
+.start{margin:auto;width:220px;height:220px;border-radius:50%;background:var(--hi);border-width:6px;font-size:28px}
+.start .ic{font-size:96px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.point{animation:none;box-shadow:0 0 0 9px #e0007a}#wave i{animation-duration:1.6s}}
+</style>
+<div id="app">
+<header>
+  <button id="back" aria-label="กลับหน้าแรก">🏠</button>
+  <h1 id="title"></h1>
+  <button id="read" aria-label="ฟังหน้านี้">🔊</button>
+  <button id="help" aria-label="วิธีใช้">❓</button>
+</header>
+<div id="warn" hidden role="alert"><span>🔇 เครื่องนี้ยังไม่มีเสียงภาษาไทย</span><button id="warnx" aria-label="ปิดคำเตือน">✖</button></div>
+<main id="main"></main>
+<div id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<nav>
+  <button id="slow"><span class="ic">🐢</span>ช้า</button>
+  <button id="normal"><span class="ic">🚶</span>ปกติ</button>
+  <button id="again"><span class="ic">🔁</span>ฟังซ้ำ</button>
+  <button id="stop"><span class="ic">✋</span>หยุด</button>
+</nav>
+</div>
+<script>
+const CATS=[
+ {i:'👋',n:'ทักทาย พูดคุย',p:[['🙏','สวัสดี'],['😊','ขอบคุณ'],['🙇','ขอโทษ'],['✅','ใช่'],['❌','ไม่ใช่'],['🔁','ช่วยพูดอีกครั้ง ช้า ๆ'],['🤝','ช่วยอ่านให้หน่อย ฉันอ่านหนังสือไม่คล่อง'],['🚻','ห้องน้ำอยู่ที่ไหน']]},
+ {i:'🏥',n:'สุขภาพ หาหมอ',p:[['🤒','ฉันมีไข้'],['🤕','ฉันปวดหัว'],['🤢','ฉันปวดท้อง'],['😵','ฉันเวียนหัว'],['😷','ฉันไอและเจ็บคอ'],['💊','ฉันแพ้ยา'],['📋','ฉันมีโรคประจำตัว'],['❓','ยานี้กินอย่างไร วันละกี่ครั้ง']]},
+ {i:'🛒',n:'ซื้อของ จ่ายเงิน',p:[['💰','ราคาเท่าไร'],['👉','ฉันเอาอันนี้'],['🙅','ไม่เอา ขอบคุณ'],['🏷️','ลดได้ไหม'],['💵','จ่ายเงินสด'],['📱','สแกนจ่ายได้ไหม'],['🪙','ช่วยนับเงินทอนให้หน่อย'],['🛍️','ขอถุงด้วย']]},
+ {i:'🚨',n:'เหตุฉุกเฉิน',p:[['🆘','ช่วยด้วย'],['🚑','ช่วยเรียกรถพยาบาลให้หน่อย'],['👮','ช่วยเรียกตำรวจให้หน่อย'],['🔥','ไฟไหม้'],['😣','ฉันเจ็บมาก'],['😮‍💨','ฉันหายใจไม่ออก'],['🧭','ฉันหลงทาง'],['📞','ช่วยโทรหาครอบครัวให้หน่อย']]}
+];
+const CALLS=[['1669','รถพยาบาล'],['191','ตำรวจ'],['199','ดับเพลิง']];
+const SAMPLES=[['📅','พรุ่งนี้มีนัดหาหมอ เวลาเก้าโมงเช้า อย่าลืมเอาบัตรประชาชนไปด้วย'],['🍚','กับข้าวอยู่ในตู้เย็น อุ่นก่อนกินนะ']];
+const STEPS=[
+ {i:'🔊',t:'กดลำโพงเพื่อฟัง',s:'ขั้นที่หนึ่ง กดปุ่มรูปลำโพงด้านบน เพื่อฟังเสียง',at:['read']},
+ {i:'🐢',t:'กดเต่า พูดช้า',s:'ขั้นที่สอง ถ้าอยากฟังช้าลง กดปุ่มรูปเต่า ถ้าอยากฟังปกติ กดปุ่มรูปคนเดิน',at:['slow']},
+ {i:'✋',t:'กดมือ หยุดพูด',s:'ขั้นที่สาม ถ้าต้องการให้เงียบ กดปุ่มสีแดง รูปฝ่ามือ',at:['stop']},
+ {i:'🏠 ❓',t:'บ้าน และ วิธีใช้',s:'ขั้นที่สี่ กดรูปบ้านเพื่อเปลี่ยนหมวด กดเครื่องหมายคำถาม ถ้าอยากฟังวิธีใช้อีกครั้ง',at:['back','help']}
+];
+const $=id=>document.getElementById(id), main=$('main');
+const synth=('speechSynthesis'in window&&'SpeechSynthesisUtterance'in window)?speechSynthesis:null;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let rate=store.get('rate')==='0.6'?0.6:1, screen='start', step=0, last=null, job=0, timer=null, voices=[], warned=false, keep=null, draft='';
+
+const isThai=v=>/^th([-_]|$)/i.test(v.lang);
+function loadVoices(){ if(!synth)return; voices=synth.getVoices(); if(voices.some(isThai))$('warn').hidden=true; }
+if(synth){loadVoices(); synth.addEventListener?.('voiceschanged',loadVoices);} 
+function warn(){ if(!warned){warned=true;$('warn').hidden=false;} }
+
+function chunks(text){
+  const out=[]; let cur='';
+  const words=window.Intl&&Intl.Segmenter?[...new Intl.Segmenter('th',{granularity:'word'}).segment(text)].map(x=>x.segment):text.split(/(\s+)/);
+  for(const w of words){
+    if(w.includes('\n')){ if(cur.trim())out.push(cur.trim()); cur=''; continue; }
+    if(cur && (cur+w).length>90){out.push(cur.trim());cur='';}
+    cur+=w;
+    while(cur.length>160){out.push(cur.slice(0,160));cur=cur.slice(160);}
+  }
+  if(cur.trim())out.push(cur.trim());
+  return out.filter(Boolean);
+}
+function mark(el){document.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));el&&el.classList.add('speaking');}
+function halt(){ job++; clearTimeout(timer); if(synth)synth.cancel(); keep=null; mark(null); $('wave').classList.remove('on'); const n=$('now'); if(n)n.hidden=true; }
+function speak(text,elId){
+  halt(); last={text,elId};
+  const parts=chunks(text); if(!parts.length)return;
+  const mine=job; let k=0;
+  mark($(elId)); $('wave').classList.add('on');
+  const next=()=>{
+    if(mine!==job)return;
+    if(k>=parts.length){halt();return;}
+    const part=parts[k++], n=$('now'); if(n&&elId==='box'){n.hidden=false;n.textContent=part;}
+    const ms=Math.max(1200,part.length*110/rate);
+    let done=false, fake=false;
+    const finish=()=>{ if(done||mine!==job)return; done=true; clearTimeout(timer); next(); };
+    const pretend=()=>{ if(mine!==job)return; fake=true; warn(); synth&&synth.cancel(); clearTimeout(timer); timer=setTimeout(finish,ms); };
+    if(!synth || (voices.length && !voices.some(isThai))) return pretend();
+    const u=new SpeechSynthesisUtterance(part); keep=u;
+    u.lang='th-TH'; u.rate=rate;
+    const v=voices.find(isThai); if(v)u.voice=v;
+    u.onstart=()=>{ if(mine!==job||fake)return; clearTimeout(timer); timer=setTimeout(finish,ms*2+5000); };
+    u.onend=()=>{ if(!fake)finish(); };
+    u.onerror=e=>{ if(!fake&&e.error!=='canceled'&&e.error!=='interrupted')pretend(); };
+    timer=setTimeout(pretend,4000);
+    synth.speak(u);
+  };
+  next();
+}
+
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function card(id,cls,icon,label,sayId){ return `<div class="row"><button class="big ${cls}" id="${id}"><span class="ic">${icon}</span><b>${label}</b></button><button class="say" id="${sayId}" aria-label="ฟังชื่อปุ่ม ${label}">🔊</button></div>`; }
+function on(id,fn){$(id).onclick=fn;}
+
+function pageSpeech(){
+  if(screen==='start')return 'กดปุ่มใหญ่ตรงกลาง เพื่อเริ่มใช้งาน';
+  if(screen==='tut')return STEPS[step].s;
+  if(screen==='home')return 'หน้าแรก เลือกเรื่องที่ต้องการ '+CATS.map(c=>c.n).join(' ')+' หรือ อ่านข้อความ';
+  if(screen==='text')return draft.trim()||'ยังไม่มีข้อความ ให้คนช่วยพิมพ์หรือวางข้อความในกรอบ หรือกดรูปตัวอย่างด้านล่าง';
+  return CATS[screen].n+' แตะรูปที่ต้องการพูด';
+}
+function helpSpeech(){
+  if(screen==='home')return 'แตะรูปใหญ่เพื่อเข้าไปในเรื่องนั้น ถ้าอยากรู้ว่าปุ่มคืออะไร กดลำโพงข้างปุ่ม';
+  if(screen==='text')return 'ให้คนช่วยวางข้อความในกรอบ แล้วกดลำโพงใหญ่สีน้ำเงิน ถ้าจะลบ กดรูปถังขยะ กดรูปบ้านเพื่อกลับ';
+  return 'แตะรูป แล้วแอปจะพูดแทนคุณ กดรูปบ้านเพื่อกลับหน้าแรก';
+}
+
+function go(s,say){
+  halt(); screen=s; main.scrollTop=0;
+  document.querySelectorAll('.point').forEach(e=>e.classList.remove('point'));
+  $('back').style.visibility=(s==='home'||s==='start')?'hidden':'visible';
+  if(s==='start'){
+    $('title').textContent='อ่านให้ฟัง';
+    main.innerHTML='<button class="start point" id="begin"><span class="ic">👆</span>เริ่ม</button>';
+    on('begin',()=>store.get('seen')?go('home',true):tutorial(0));
+    return;
+  }
+  if(s==='tut'){
+    const t=STEPS[step]; $('title').textContent=`สอนใช้ ${step+1}/4`;
+    $('back').style.visibility='visible';
+    main.innerHTML=`<div class="tut"><div class="hero">${t.i}</div><p id="tt">${t.t}</p>
+      <div class="row"><button id="rep"><span class="ic">🔁</span>ฟังซ้ำ</button><button class="next" id="nx"><span class="ic">${step<3?'➡️':'✅'}</span>${step<3?'ถัดไป':'เริ่มใช้'}</button></div>
+      <button id="skip">⏭️ ข้าม</button></div>`;
+    t.at.forEach(id=>$(id).classList.add('point'));
+    on('rep',()=>speak(t.s,'tt'));
+    on('nx',()=>step<3?tutorial(step+1):endTutorial());
+    on('skip',endTutorial);
+    speak(t.s,'tt'); return;
+  }
+  if(s==='home'){
+    $('title').textContent='หน้าแรก';
+    main.innerHTML=CATS.map((c,i)=>card('cat'+i,'c'+i,c.i,c.n,'say'+i)).join('')+card('cat4','c4','📖','อ่านข้อความ','say4');
+    CATS.forEach((c,i)=>{on('cat'+i,()=>go(i,true));on('say'+i,()=>speak(c.n,'cat'+i));});
+    on('cat4',()=>go('text',true)); on('say4',()=>speak('อ่านข้อความให้ฟัง','cat4'));
+    if(say)speak('หน้าแรก เลือกรูปที่ต้องการ','title'); return;
+  }
+  if(s==='text'){
+    $('title').textContent='อ่านข้อความ';
+    main.innerHTML=`<textarea id="box" aria-label="พิมพ์หรือวางข้อความ" placeholder="✍️ วางข้อความที่นี่">${esc(draft)}</textarea>
+      <div id="now" hidden></div>
+      <div class="row"><button class="go" id="readall"><span class="ic">🔊</span>ฟัง</button><button class="trash" id="clear"><span class="ic">🗑️</span>ล้าง</button></div>`
+      +SAMPLES.map((x,i)=>`<div class="row"><button class="big" id="ex${i}"><span class="ic">${x[0]}</span><b>ตัวอย่าง ${i+1}</b><span>🔊</span></button></div>`).join('');
+    const box=$('box');
+    box.oninput=()=>{halt();draft=box.value;};
+    const readAll=()=>speak(pageSpeech(),draft.trim()?'box':'readall');
+    on('readall',readAll);
+    on('clear',()=>{halt();draft=box.value='';speak('ล้างแล้ว','clear');});
+    SAMPLES.forEach((x,i)=>on('ex'+i,()=>{draft=box.value=x[1];speak(x[1],'box');main.scrollTop=0;}));
+    if(say)speak('อ่านข้อความ','title'); return;
+  }
+  const c=CATS[s]; $('title').textContent=c.n;
+  main.innerHTML=(s===3?CALLS.map((x,i)=>`<div class="row"><a class="call" style="flex:1" id="call${i}" href="tel:${x[0]}">📞 ${x[0]}</a><button class="say" id="csay${i}" aria-label="ฟังเบอร์ ${x[1]}">🔊</button></div>`).join(''):'')
+    +c.p.map((p,i)=>`<div class="row"><button class="big c${s}" id="p${i}"><span class="ic">${p[0]}</span><b>${p[1]}</b><span aria-hidden="true">🔊</span></button></div>`).join('');
+  c.p.forEach((p,i)=>on('p'+i,()=>speak(p[1],'p'+i)));
+  if(s===3)CALLS.forEach((x,i)=>on('csay'+i,()=>speak(`เบอร์ ${x[1]} ${x[0].split('').join(' ')}`,'call'+i)));
+  if(say)speak(c.n,'title');
+}
+function tutorial(n){step=n;go('tut');}
+function endTutorial(){store.set('seen','1');go('home',true);}
+function setRate(r,id){
+  const was=$('wave').classList.contains('on')&&last;
+  rate=r; store.set('rate',String(r));
+  $('slow').setAttribute('aria-pressed',r<1); $('normal').setAttribute('aria-pressed',r===1);
+  if(was)speak(was.text,was.elId); else speak(r<1?'พูดช้า ๆ ชัด ๆ':'พูดความเร็วปกติ',id);
+}
+$('slow').onclick=()=>setRate(.6,'slow');
+$('normal').onclick=()=>setRate(1,'normal');
+$('again').onclick=()=>last?speak(last.text,$(last.elId)?last.elId:'again'):speak(pageSpeech(),'title');
+$('stop').onclick=halt;
+$('back').onclick=()=>{store.set('seen','1');go('home',true);};
+$('read').onclick=()=>speak(pageSpeech(),screen==='text'&&draft.trim()?'box':screen==='tut'?'tt':'read');
+$('help').onclick=()=>screen==='tut'||screen==='home'||screen==='start'?tutorial(0):speak(helpSpeech(),'help');
+$('warnx').onclick=()=>$('warn').hidden=true;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)halt();});
+$('slow').setAttribute('aria-pressed',rate<1); $('normal').setAttribute('aria-pressed',rate===1);
+go('start');
+</script>
+</html>
